@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Katalog</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #111827);
+      --card: var(--tg-theme-secondary-bg-color, #1f2937);
+      --text: var(--tg-theme-text-color, #f9fafb);
+      --hint: var(--tg-theme-hint-color, #9ca3af);
+      --btn: var(--tg-theme-button-color, #2563eb);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; }
+    .header { margin-bottom: 12px; }
+    .header h1 { font-size: 20px; font-weight: 700; }
+    .header p { font-size: 13px; color: var(--hint); margin-top: 2px; }
+    .search {
+      width: 100%; padding: 11px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: var(--card); color: var(--text);
+      font-size: 15px; outline: none; margin-bottom: 12px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .badge {
+      display: inline-block; font-size: 11px; color: var(--hint);
+      background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 99px;
+      width: fit-content;
+    }
+    .title { font-size: 15px; font-weight: 600; }
+    .meta { font-size: 12px; color: var(--hint); }
+    .btn {
+      margin-top: auto; width: 100%; padding: 9px; border: none; border-radius: 10px;
+      background: var(--btn); color: var(--btn-text); font-weight: 600; font-size: 13px;
+      cursor: pointer;
+    }
+    .empty { text-align: center; color: var(--hint); padding: 30px 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🎬 Video Katalog</h1>
+    <p id="stats">Yuklanmoqda...</p>
+  </div>
+
+  <input id="search" class="search" type="text" placeholder="ID yoki papka nomi bo‘yicha qidirish..." />
+  <div id="list" class="grid"></div>
+  <div id="empty" class="empty" style="display:none;">Hech narsa topilmadi</div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    let items = [];
+
+    function fmtSize(bytes) {
+      if (!bytes || bytes <= 0) return "Hajmi noma’lum";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function sendId(id) {
+      tg.sendData(JSON.stringify({ action: "get_video", id: id }));
+      tg.close();
+    }
+
+    function render(data) {
+      const list = document.getElementById("list");
+      const empty = document.getElementById("empty");
+      list.innerHTML = "";
+      if (!data.length) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+      data.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <span class="badge">${item.folder || "Umumiy"}</span>
+          <div class="title">ID #${item.id}</div>
+          <div class="meta">${fmtSize(item.size)}</div>
+          <button class="btn" onclick="sendId(${item.id})">▶️ Ochish</button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    fetch("catalog.json")
+      .then(r => r.json())
+      .then(data => {
+        items = data;
+        document.getElementById("stats").textContent = `Jami: ${items.length} ta media`;
+        render(items.slice(0, 60));
+      })
+      .catch(() => {
+        document.getElementById("stats").textContent = "catalog.json topilmadi";
+      });
+
+    document.getElementById("search").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        render(items.slice(0, 60));
+        return;
+      }
+      const filtered = items.filter(it =>
+        String(it.id).includes(q) || (it.folder || "").toLowerCase().includes(q)
+      );
+      render(filtered.slice(0, 60));
+    });
+  </script>
+</body>
+</html>
